@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cards of War — Real-Time Tactical Card Battle</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141210'/%3E%3Cpath d='M16 4l9 4v7c0 6.2-3.9 11.4-9 13-5.1-1.6-9-6.8-9-13V8l9-4z' fill='%2328231d' stroke='%23d4a84f' stroke-width='2'/%3E%3Cpath d='M16 9l3.5 7-3.5 7-3.5-7L16 9z' fill='%23d4a84f'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #141210;
+      --surface: #1e1b17;
+      --surface-2: #28231d;
+      --border: #4a3f31;
+      --gold: #d4a84f;
+      --gold-dim: #8f6f32;
+      --text: #f3ece0;
+      --muted: #a69b88;
+      --ally: #3b82f6;
+      --ally-bg: #1a2d4a;
+      --enemy: #dc4a3d;
+      --enemy-bg: #4a1c19;
+      --ok: #34d399;
+      --warn: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      height: 100%;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+    }
+
+    /* Top Command Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: linear-gradient(180deg, #241f1a 0%, #191612 100%);
+      border-bottom: 2px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      font-size: 0.95rem;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+
+    .brand-badge {
+      width: 24px;
+      height: 24px;
+      border: 1.5px solid var(--gold);
+      border-radius: 4px;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      background: rgba(212, 168, 79, 0.12);
+    }
+
+    #campaignScreen { display:none; width:min(980px,100%); margin:0 auto; padding:16px; }
+    .campaign-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; margin:10px 0; }
+    .campaign-actions,.territory-grid,.roster-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .territory { text-align:left; min-height:78px; white-space:normal; }
+    .territory.player { border-color:#3b82f6; } .territory.enemy { border-color:#dc4a3d; }
+    .roadmap { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .road { color:var(--gold); font-size:.8rem; }
+    .campaign-hidden { display:none!important; }
+    @media(max-width:520px) { #campaignScreen{padding:10px}.territory-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+
+    .winbar-wrap {
+      flex: 1 1 180px;
+      max-width: 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .winbar-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .winbar-labels .ally-txt { color: #7cb3ff; }
+    .winbar-labels .enemy-txt { color: #ff857a; }
+
+    .winbar {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--enemy);
+      overflow: hidden;
+      border: 1px solid #000;
+      display: flex;
+    }
+
+    .winbar-ally {
+      height: 100%;
+      background: linear-gradient(90deg, #2563eb, #60a5fa);
+      transition: width 0.25s ease;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .clock {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 6px 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+    }
+
+    button.btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.8rem;
+      padding: 7px 11px;
+      min-height: 36px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+
+    button.btn:active {
+      transform: scale(0.97);
+    }
+
+    button.btn.active {
+      background: rgba(212, 168, 79, 0.2);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    button.btn.primary {
+      background: linear-gradient(180deg, #d4a84f 0%, #b1842e 100%);
+      color: #16120c;
+      border-color: #f0cb7a;
+    }
+
+    /* Main Workspace */
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 10px;
+      padding: 10px;
+      min-height: 0;
+    }
+
+    .battlefield-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .canvas-frame {
+      position: relative;
+      background: #1a1814;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      box-shadow: inset 0 0 0 1px rgba(212, 168, 79, 0.18), 0 10px 28px rgba(0,0,0,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    canvas#battlefield {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 14 / 9;
+      border-radius: 6px;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .hint-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+      padding: 6px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+
+    /* Side / Bottom Log & Selection Panel */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .card-inspector {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.8rem;
+    }
+
+    .inspector-title {
+      font-weight: 700;
+      color: var(--gold);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .inspector-meta {
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .log-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      min-height: 170px;
+      max-height: 460px;
+      overflow: hidden;
+    }
+
+    .log-header {
+      padding: 8px 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--gold);
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .log-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.77rem;
+      line-height: 1.35;
+    }
+
+    .log-entry {
+      padding: 4px 6px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.025);
+      border-left: 2px solid var(--border);
+    }
+
+    .log-entry.ally { border-left-color: var(--ally); }
+    .log-entry.enemy { border-left-color: var(--enemy); }
+    .log-entry.rout { border-left-color: var(--warn); background: rgba(251, 191, 36, 0.08); }
+    .log-time {
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      margin-right: 5px;
+    }
+
+    /* Overlay Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 9, 7, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 380px;
+      background: linear-gradient(180deg, #27211a 0%, #1a1612 100%);
+      border: 2px solid var(--gold);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    }
+
+    .modal h2 {
+      margin: 0 0 6px;
+      font-size: 1.45rem;
+      color: var(--gold);
+      letter-spacing: 0.03em;
+    }
+
+    .modal p {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: rgba(0,0,0,0.28);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    .stat-box .val {
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .stat-box .lbl {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Mobile-first responsive stack */
+    @media (max-width: 860px) {
+      .main {
+        grid-template-columns: 1fr;
+        padding: 8px;
+        gap: 8px;
+      }
+      .log-panel {
+        max-height: 200px;
+      }
+      .topbar {
+        padding: 8px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <section id="campaignScreen" aria-live="polite"></section>
+  <header class="topbar" id="battleTopbar">
+    <div class="brand">
+      <div class="brand-badge">⚔</div>
+      <span>Cards of War</span>
+    </div>
+
+    <div class="winbar-wrap" aria-label="Army strength balance">
+      <div class="winbar-labels">
+        <span class="ally-txt" id="allyStrengthTxt">You: 2,400</span>
+        <span class="enemy-txt" id="enemyStrengthTxt">Enemy: 2,400</span>
+      </div>
+      <div class="winbar">
+        <div class="winbar-ally" id="winbarAlly" style="width: 50%"></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <span class="clock" id="battleClock">00:00</span>
+      <button class="btn" id="pauseBtn" type="button">Pause</button>
+      <button class="btn" id="speedBtn" type="button">1×</button>
+      <button class="btn" id="restartBtn" type="button">Restart</button>
+    </div>
+  </header>
+
+  <main class="main" id="battleMain">
+    <section class="battlefield-panel">
+      <div class="canvas-frame">
+        <canvas id="battlefield" width="980" height="630"></canvas>
+      </div>
+      <div class="hint-bar">
+        <span id="instructionTxt">Tap or drag a blue card to move. Tap an enemy card to attack.</span>
+        <div class="legend">
+          <span><i class="swatch" style="background:#566b43"></i>Open</span>
+          <span><i class="swatch" style="background:#2d4a2b"></i>Forest (+Def)</span>
+          <span><i class="swatch" style="background:#75674b"></i>Hill (+Range)</span>
+          <span><i class="swatch" style="background:#2b5470"></i>River (-Spd)</span>
+          <span><i class="swatch" style="background:#6c5c43"></i>Ford</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side-panel">
+      <div class="card-inspector" id="inspector">
+        <div class="inspector-title">
+          <span id="inspName">No Regiment Selected</span>
+          <span id="inspStatus" style="font-size:0.72rem; color:var(--muted);">Ready</span>
+        </div>
+        <div class="inspector-meta" id="inspMeta">
+          Select any blue regiment card to inspect its strength, morale, matchup bonuses, and issue move or attack orders.
+        </div>
+      </div>
+
+      <div class="log-panel">
+        <div class="log-header">
+          <span>Battle Log</span>
+          <span id="logCount" style="color:var(--muted); font-weight:600;">0 events</span>
+        </div>
+        <div class="log-list" id="logList"></div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="modal-backdrop" id="resultModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h2 id="modalTitle">Victory</h2>
+      <p id="modalSubtitle">The enemy army has routed from the field.</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="val" id="statRemaining">0</div>
+          <div class="lbl">Your Strength Left</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="statLosses">0</div>
+          <div class="lbl">Your Casualties</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="statEnemyLosses">0</div>
+          <div class="lbl">Enemy Casualties</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="statDuration">00:00</div>
+          <div class="lbl">Battle Time</div>
+        </div>
+      </div>
+      <button class="btn primary" id="fightAgainBtn" type="button" style="width:100%; font-size:0.95rem; padding:10px;">
+        Fight Again
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const COLS = 14;
+      const ROWS = 9;
+      const canvas = document.getElementById('battlefield');
+      const ctx = canvas.getContext('2d');
+
+      const pauseBtn = document.getElementById('pauseBtn');
+      const speedBtn = document.getElementById('speedBtn');
+      const restartBtn = document.getElementById('restartBtn');
+      const fightAgainBtn = document.getElementById('fightAgainBtn');
+      const battleClockEl = document.getElementById('battleClock');
+      const allyStrengthTxt = document.getElementById('allyStrengthTxt');
+      const enemyStrengthTxt = document.getElementById('enemyStrengthTxt');
+      const winbarAlly = document.getElementById('winbarAlly');
+      const logList = document.getElementById('logList');
+      const logCountEl = document.getElementById('logCount');
+      const inspName = document.getElementById('inspName');
+      const inspStatus = document.getElementById('inspStatus');
+      const inspMeta = document.getElementById('inspMeta');
+      const resultModal = document.getElementById('resultModal');
+      const modalTitle = document.getElementById('modalTitle');
+      const modalSubtitle = document.getElementById('modalSubtitle');
+
+      // Terrain types: 0=open, 1=forest (+def), 2=hill (+range), 3=river (-spd/-def), 4=ford (crossing)
+      const TERRAIN = {
+        OPEN: 0,
+        FOREST: 1,
+        HILL: 2,
+        RIVER: 3,
+        FORD: 4
+      };
+
+      const TERRAIN_INFO = {
+        0: { name: 'Open', color: '#566b43', stroke: '#4a5d39', def: 1.0, spd: 1.0, rangeBonus: 0, label: '' },
+        1: { name: 'Forest', color: '#2d4a2b', stroke: '#233b21', def: 1.38, spd: 0.82, rangeBonus: 0, label: '🌲' },
+        2: { name: 'Hill', color: '#75674b', stroke: '#5f523a', def: 1.15, spd: 0.9, rangeBonus: 1.35, label: '▲' },
+        3: { name: 'River', color: '#2b5470', stroke: '#214259', def: 0.75, spd: 0.45, rangeBonus: 0, label: '≈' },
+        4: { name: 'Ford', color: '#6c5c43', stroke: '#564834', def: 0.92, spd: 0.85, rangeBonus: 0, label: '╬' }
+      };
+
+      // Unit Archetypes
+      const UNIT_TYPES = {
+        infantry: {
+          icon: '🛡',
+          role: 'Line Infantry',
+          maxStr: 500,
+          speed: 1.25,
+          atk: 26,
+          def: 1.05,
+          range: 0,
+          moveRadius: 4.5,
+          bonusVs: { spear: 1.15, archer: 1.2 },
+          note: 'Steady frontline. Strong morale & solid defence.'
+        },
+        spear: {
+          icon: '🔱',
+          role: 'Spear Guard',
+          maxStr: 450,
+          speed: 1.1,
+          atk: 24,
+          def: 1.2,
+          range: 0,
+          moveRadius: 4.0,
+          bonusVs: { lightCav: 1.65, heavyCav: 1.6 },
+          note: 'Anti-cavalry wall. Crushes charging horsemen.'
+        },
+        archer: {
+          icon: '🏹',
+          role: 'Archers',
+          maxStr: 340,
+          speed: 1.2,
+          atk: 11,
+          rangedAtk: 19,
+          def: 0.75,
+          range: 4.2,
+          moveRadius: 4.2,
+          bonusVs: { spear: 1.25, infantry: 1.1 },
+          note: 'Volley fire at range. Extended reach on Hills. Weak in melee.'
+        },
+        lightCav: {
+          icon: '🐎',
+          role: 'Light Cavalry',
+          maxStr: 300,
+          speed: 2.35,
+          atk: 25,
+          def: 0.85,
+          range: 0,
+          moveRadius: 6.5,
+          bonusVs: { archer: 1.6, infantry: 1.1 },
+          note: 'Fast flanker. Can disengage quickly for hit-and-run.'
+        },
+        heavyCav: {
+          icon: '⚔',
+          role: 'Heavy Cavalry',
+          maxStr: 360,
+          speed: 1.85,
+          atk: 34,
+          def: 1.15,
+          range: 0,
+          moveRadius: 5.5,
+          bonusVs: { archer: 1.55, infantry: 1.3 },
+          note: 'Armored shock charge. Devastating on flanks; weak vs Spears.'
+        }
+      };
+
+      let grid = [];
+      let units = [];
+      let projectiles = [];
+      let floatingTexts = [];
+      let battleTime = 0;
+      let paused = false;
+      let speedMult = 1;
+      let gameOver = false;
+      let selectedUnitId = null;
+      let dragState = null; // { unitId, x, y, startX, startY, moved }
+      let lastTimestamp = 0;
+      let aiTimer = 0;
+      let logCounter = 0;
+      let meleeLogCooldown = new Map();
+      let volleyLogCooldown = new Map();
+      const saveKey = 'cards-of-war-campaign-v1';
+      const territorySeed = [
+        ['Marchgate','player',4,6],['Briarwatch','player',3,3],['Stoneford','neutral',2,2],['Westmere','neutral',2,2],
+        ['Highbarrow','neutral',3,3],['Sunfield','neutral',2,2],['Red Hollow','enemy',3,4],['Cinderpass','enemy',3,3],
+        ['Kharzun Seat','enemy',5,6],['Ashen Coast','enemy',2,2],['Long Meadow','neutral',2,2],['Northwall','neutral',3,3]
+      ];
+      const links = [[0,1],[1,2],[2,3],[2,4],[4,5],[5,6],[6,7],[7,8],[6,9],[3,10],[10,11],[11,4],[1,4],[5,10]];
+      const unitRoster = ['infantry','archer','lightCav','spear','heavyCav'];
+      const unitLabels = {infantry:'Levy Infantry',archer:'Archers',lightCav:'Light Cavalry',spear:'Spearmen',heavyCav:'Heavy Cavalry'};
+      const techList = [['Drill','Melee strength +8%'],['Bowyer','Archer damage +8%'],['Saddlery','Cavalry speed +8%'],['Armoury','Defence +8%'],['Waystones','March roads improve']];
+      let campaign = null, battleContext = null;
+      function newCampaign() { return {turn:1,gold:18,wins:0,battles:0,tech:[],territories:territorySeed.map((t,i)=>({name:t[0],owner:t[1],income:t[2],garrison:t[3],building:'',capital:i===0||i===8})),roster:unitRoster.map((type,i)=>({type,str:UNIT_TYPES[type].maxStr,xp:0,name:unitLabels[type]}))}; }
+      function persist(){ if(campaign) localStorage.setItem(saveKey,JSON.stringify(campaign)); }
+      function screen(mode) { document.getElementById('battleTopbar').classList.toggle('campaign-hidden',mode==='campaign'); document.getElementById('battleMain').classList.toggle('campaign-hidden',mode==='campaign'); document.getElementById('campaignScreen').style.display=mode==='campaign'?'block':'none'; }
+      function showMenu() {
+        screen('campaign'); const hasSave=!!localStorage.getItem(saveKey); const root=document.getElementById('campaignScreen');
+        root.innerHTML=`<h1>Cards of War</h1><p>Free Marches campaign</p><div class="campaign-card"><h2>How to play</h2><p>Start a campaign to capture territories and grow your army, or choose Skirmish for an immediate battle. In battle, tap or drag a blue regiment to move it; tap an enemy regiment to attack.</p></div><div class="campaign-card"><h2>Choose your path</h2><div class="campaign-actions"><button class="btn primary" id="newCampaignBtn">New Campaign</button>${hasSave?'<button class="btn" id="continueBtn">Continue</button>':''}<button class="btn" id="skirmishBtn">Skirmish</button></div></div>`;
+        root.querySelector('#newCampaignBtn').onclick=()=>{if(!hasSave||confirm('Start a new campaign and replace the saved campaign?')){campaign=newCampaign(); persist(); renderCampaign();}};
+        if(hasSave) root.querySelector('#continueBtn').onclick=()=>{try{campaign=JSON.parse(localStorage.getItem(saveKey));renderCampaign()}catch(e){localStorage.removeItem(saveKey);showMenu()}};
+        root.querySelector('#skirmishBtn').onclick=()=>{battleContext=null;screen('battle');initBattle()};
+      }
+      function renderCampaign(message='') {
+        if(!campaign)return; screen('campaign'); const root=document.getElementById('campaignScreen');
+        const owns=campaign.territories.reduce((s,t)=>s+(t.owner==='player'?t.income+(t.building==='Farm'?2:t.building==='Market'?3:0):0),0);
+        const territoryHtml=campaign.territories.map((t,i)=>`<button class="btn territory ${t.owner}" data-territory="${i}"><b>${t.capital?'♛ ':''}${t.name}</b><br>${t.owner==='player'?'You':t.owner==='enemy'?'Kharzun':'Neutral'} · ${t.income}g · Garrison ${t.garrison}</button>`).join('');
+        root.innerHTML=`<header><h1>Free Marches <small>Turn ${campaign.turn}</small></h1><p>Gold ${campaign.gold} · Income +${owns}/turn · Battles won ${campaign.wins}</p></header>${message?`<p class="campaign-card">${message}</p>`:''}<div class="campaign-card"><h2>Territories & roads</h2><div class="territory-grid">${territoryHtml}</div><p class="roadmap">Road links: ${links.map(([a,b])=>`<span class="road">${campaign.territories[a].name} ↔ ${campaign.territories[b].name}</span>`).join(' · ')}</p><p>Select one of your territories, then an adjacent destination to march.</p><div class="campaign-actions"><button class="btn" id="endTurnBtn">End Turn</button><button class="btn" id="menuBtn">Main Menu</button></div></div><div class="campaign-card"><h2>Army roster</h2><div class="roster-grid">${campaign.roster.map((u,i)=>`<button class="btn" data-reinforce="${i}">${u.name} · ${Math.ceil(u.str)}/${UNIT_TYPES[u.type].maxStr} · Veteran ${u.xp} <small>Reinforce ${Math.ceil((UNIT_TYPES[u.type].maxStr-u.str)/30)}g</small></button>`).join('')}</div><div class="campaign-actions"><button class="btn" id="recruitBtn">Recruit unit · 8g</button>${techList.map(([n,d],i)=>`<button class="btn" data-tech="${i}" ${campaign.tech.includes(n)?'disabled':''}>Research ${n} · ${d} · 6g</button>`).join('')}</div></div><div class="campaign-card"><h2>Territory works</h2><p>Select an owned territory above, then build.</p><div class="campaign-actions">${['Farm','Market','Roads','Walls'].map(n=>`<button class="btn" data-build="${n}">${n} · 6g</button>`).join('')}</div><p id="selectionTxt">No territory selected</p></div>`;
+        let selected=null; root.querySelectorAll('[data-territory]').forEach(b=>b.onclick=()=>{const i=+b.dataset.territory;if(selected!==null&&selected!==i&&campaign.territories[selected].owner==='player'&&links.some(([a,c])=>(a===selected&&c===i)||(c===selected&&a===i))){march(selected,i);return} selected=i;root.querySelector('#selectionTxt').textContent=`Selected ${campaign.territories[i].name} (${campaign.territories[i].owner})`; });
+        root.querySelectorAll('[data-reinforce]').forEach(b=>b.onclick=()=>{const u=campaign.roster[+b.dataset.reinforce],cost=Math.max(1,Math.ceil((UNIT_TYPES[u.type].maxStr-u.str)/30));if(campaign.gold>=cost){campaign.gold-=cost;u.str=UNIT_TYPES[u.type].maxStr;persist();renderCampaign('Unit reinforced.')}});
+        root.querySelector('#recruitBtn').onclick=()=>{if(campaign.gold>=8&&campaign.roster.length<18){campaign.gold-=8;const type=unitRoster[(campaign.roster.length)%unitRoster.length];campaign.roster.push({type,str:UNIT_TYPES[type].maxStr,xp:0,name:unitLabels[type]});persist();renderCampaign('Fresh regiment recruited.')}};
+        root.querySelectorAll('[data-tech]').forEach(b=>b.onclick=()=>{const n=techList[+b.dataset.tech][0];if(campaign.gold>=6&&!campaign.tech.includes(n)){campaign.gold-=6;campaign.tech.push(n);persist();renderCampaign(`${n} researched.`)}});
+        root.querySelectorAll('[data-build]').forEach(b=>b.onclick=()=>{if(selected===null||campaign.territories[selected].owner!=='player'||campaign.gold<6)return;campaign.gold-=6;campaign.territories[selected].building=b.dataset.build;persist();renderCampaign(`${b.dataset.build} built at ${campaign.territories[selected].name}.`) });
+        root.querySelector('#endTurnBtn').onclick=endTurn; root.querySelector('#menuBtn').onclick=showMenu;
+      }
+      function march(from,to) { const dest=campaign.territories[to]; if(dest.owner==='player'){renderCampaign('That territory is already yours.');return} campaign.battles++;battleContext={type:'attack',to}; startCampaignBattle(dest); }
+      function startCampaignBattle(dest,defense=false) { battleContext={type:defense?'defense':'attack',to:campaign.territories.indexOf(dest)}; screen('battle'); initBattle(); }
+      function endTurn(){ campaign.gold+=campaign.territories.filter(t=>t.owner==='player').reduce((s,t)=>s+t.income+(t.building==='Farm'?2:t.building==='Market'?3:0),0);campaign.turn++;const foes=campaign.territories.map((t,i)=>({t,i})).filter(x=>x.t.owner==='enemy');const border=foes.find(x=>links.some(([a,b])=>(a===x.i&&campaign.territories[b].owner==='player')||(b===x.i&&campaign.territories[a].owner==='player')));if(border&&Math.random()<0.65){border.t.garrison+=Math.floor(campaign.turn/4);const near=links.find(([a,b])=>a===border.i&&campaign.territories[b].owner==='player'||b===border.i&&campaign.territories[a].owner==='player');if(near){const target=near[0]===border.i?near[1]:near[0];campaign.battles++;persist();startCampaignBattle(campaign.territories[target],true);return;}} else if(foes.length){const neutral=campaign.territories.find(t=>t.owner==='neutral');if(neutral){neutral.owner='enemy';neutral.garrison++;}}persist();renderCampaign('Enemy turn complete. Your income has arrived.'); }
+      function campaignBattleFinished(won) { if(!battleContext||!campaign)return; const ctxBattle=battleContext, dest=campaign.territories[ctxBattle.to];campaign.roster.slice(0,6).forEach((r,i)=>{const u=units.filter(x=>x.side==='ally')[i];if(u){r.str=Math.max(0,Math.round(u.str));if(won)r.xp++;}});if(won){campaign.wins++;if(ctxBattle.type==='attack'){dest.owner='player';campaign.gold+=dest.income+5;dest.garrison=Math.max(1,Math.floor(dest.garrison/2));}if(dest.capital&&dest.owner==='player'){persist();endCampaign(true);return;}}else{campaign.roster.forEach(r=>r.str=Math.max(0,Math.round(r.str*.55)));if(ctxBattle.type==='defense'){dest.owner='enemy';if(dest.capital||campaign.territories.every(t=>t.owner!=='player')){persist();endCampaign(false);return;}}}battleContext=null;persist();setTimeout(()=>{resultModal.classList.remove('show');renderCampaign(won?'Territory secured; survivors returned to the roster.':'Your forces retreat with heavy losses.');},900); }
+      function endCampaign(won){screen('campaign');const root=document.getElementById('campaignScreen');root.innerHTML=`<div class="campaign-card"><h1>${won?'Victory':'Defeat'}</h1><p>${won?'The Kharzun capital has fallen.':'The Free Marches have fallen.'}</p><p>Turns ${campaign.turn} · Battles won ${campaign.wins} · Gold ${campaign.gold}</p><button class="btn primary" id="againBtn">Play Again</button> <button class="btn" id="endMenuBtn">Main Menu</button></div>`;root.querySelector('#againBtn').onclick=()=>{campaign=newCampaign();persist();renderCampaign()};root.querySelector('#endMenuBtn').onclick=showMenu;}
+
+      function buildMap() {
+        grid = Array.from({ length: ROWS }, () => Array(COLS).fill(TERRAIN.OPEN));
+
+        // Central winding river with 2 strategic fords
+        const riverCols = [6, 7, 7, 6, 6, 7, 7, 6, 6];
+        for (let r = 0; r < ROWS; r++) {
+          const c = riverCols[r];
+          grid[r][c] = TERRAIN.RIVER;
+        }
+        // Fords at row 2 and row 6
+        grid[2][riverCols[2]] = TERRAIN.FORD;
+        grid[6][riverCols[6]] = TERRAIN.FORD;
+
+        // Forests
+        const forests = [
+          [1, 3], [2, 3], [2, 4], [6, 3], [7, 3],
+          [1, 10], [2, 9], [2, 10], [6, 10], [7, 10]
+        ];
+        for (const [r, c] of forests) grid[r][c] = TERRAIN.FOREST;
+
+        // Hills
+        const hills = [
+          [4, 2], [5, 2], [0, 4],
+          [4, 11], [5, 11], [8, 9]
+        ];
+        for (const [r, c] of hills) grid[r][c] = TERRAIN.HILL;
+      }
+
+      function createUnit(id, side, typeKey, name, col, row) {
+        const t = UNIT_TYPES[typeKey];
+        return {
+          id,
+          side, // 'ally' | 'enemy'
+          typeKey,
+          name,
+          icon: t.icon,
+          x: col + 0.5,
+          y: row + 0.5,
+          targetX: null,
+          targetY: null,
+          attackTargetId: null,
+          facing: side === 'ally' ? 0 : Math.PI, // radians
+          str: t.maxStr,
+          maxStr: t.maxStr,
+          morale: 100,
+          status: 'Ready',
+          inMelee: false,
+          fireCooldown: Math.random() * 0.9,
+          routed: false,
+          casualtiesTaken: 0
+        };
+      }
+
+      function initBattle() {
+        buildMap();
+        if (battleContext && campaign) {
+          const ally = campaign.roster.slice(0, 6);
+          const enemyTerritory = campaign.territories[battleContext.to];
+          const enemyCount = Math.max(2, Math.min(6, enemyTerritory.garrison));
+          units = [
+            ...ally.map((u,i)=>{const unit=createUnit(`p${i+1}`,'ally',u.type,u.name,1.3+(i%2)*1.1,1.2+i*1.05);unit.str=Math.min(unit.maxStr,u.str);unit.veteran=u.xp;return unit;}),
+            ...Array.from({length:enemyCount},(_,i)=>createUnit(`e${i+1}`,'enemy',unitRoster[(i+enemyTerritory.garrison)%unitRoster.length],`Garrison ${i+1}`,10.1+(i%2)*.7,1.3+i*1.05))
+          ];
+          if (campaign.tech.includes('Drill')) units.filter(u=>u.side==='ally').forEach(u=>u.atkBonus=1.08);
+          if (campaign.tech.includes('Bowyer')) units.filter(u=>u.side==='ally'&&u.typeKey==='archer').forEach(u=>u.rangedBonus=1.08);
+          if (campaign.tech.includes('Saddlery')) units.filter(u=>u.side==='ally'&&(u.typeKey==='lightCav'||u.typeKey==='heavyCav')).forEach(u=>u.speedBonus=1.08);
+          if (campaign.tech.includes('Armoury') || (battleContext.type==='defense'&&enemyTerritory.building==='Walls')) units.filter(u=>u.side==='ally').forEach(u=>u.defBonus=1.08);
+          if (enemyTerritory.building==='Roads') units.filter(u=>u.side==='ally').forEach(u=>u.speedBonus=(u.speedBonus||1)*1.12);
+        } else units = [
+          // Player (Blue, Left)
+          createUnit('p1', 'ally', 'infantry', 'Ironwall Foot', 2.4, 3.5),
+          createUnit('p2', 'ally', 'spear', 'Oakshield Spears', 2.5, 5.2),
+          createUnit('p3', 'ally', 'archer', 'Greenwood Bows', 1.2, 4.3),
+          createUnit('p4', 'ally', 'lightCav', 'Swiftwind Riders', 1.8, 1.2),
+          createUnit('p5', 'ally', 'heavyCav', 'Gilded Lancers', 1.8, 7.2),
+          createUnit('p6', 'ally', 'infantry', 'Vanguard Guard', 3.4, 4.3),
+
+          // Enemy (Red, Right)
+          createUnit('e1', 'enemy', 'infantry', 'Ashguard Foot', 10.6, 3.5),
+          createUnit('e2', 'enemy', 'spear', 'Redpike Wall', 10.5, 5.2),
+          createUnit('e3', 'enemy', 'archer', 'Cinder Bows', 11.8, 4.3),
+          createUnit('e4', 'enemy', 'lightCav', 'Steppe Raiders', 11.2, 1.2),
+          createUnit('e5', 'enemy', 'heavyCav', 'Crimson Knights', 11.2, 7.2),
+          createUnit('e6', 'enemy', 'infantry', 'Stonewall Foot', 9.6, 4.3)
+        ];
+
+        projectiles = [];
+        floatingTexts = [];
+        battleTime = 0;
+        paused = false;
+        gameOver = false;
+        selectedUnitId = null;
+        dragState = null;
+        aiTimer = 0.6;
+        logCounter = 0;
+        meleeLogCooldown.clear();
+        volleyLogCooldown.clear();
+
+        pauseBtn.textContent = 'Pause';
+        pauseBtn.classList.remove('active');
+        resultModal.classList.remove('show');
+        logList.innerHTML = '';
+        addLog('Skirmish begins! Command your regiments across the river.', 'system');
+        updateInspector();
+        updateHUD();
+        draw();
+      }
+
+      function formatTime(sec) {
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function addLog(msg, kind = 'system') {
+        logCounter++;
+        const el = document.createElement('div');
+        el.className = `log-entry ${kind}`;
+        el.innerHTML = `<span class="log-time">${formatTime(battleTime)}</span>${msg}`;
+        logList.appendChild(el);
+        logList.scrollTop = logList.scrollHeight;
+        logCountEl.textContent = `${logCounter} event${logCounter === 1 ? '' : 's'}`;
+      }
+
+      function getTerrainAt(x, y) {
+        const c = Math.max(0, Math.min(COLS - 1, Math.floor(x)));
+        const r = Math.max(0, Math.min(ROWS - 1, Math.floor(y)));
+        return TERRAIN_INFO[grid[r][c]];
+      }
+
+      function dist(a, b) {
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      }
+
+      function angleDiff(a, b) {
+        let d = b - a;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        return Math.abs(d);
+      }
+
+      function getUnitById(id) {
+        return units.find(u => u.id === id && !u.routed);
+      }
+
+      function updateInspector() {
+        const u = getUnitById(selectedUnitId);
+        if (!u) {
+          inspName.textContent = 'No Regiment Selected';
+          inspStatus.textContent = 'Ready';
+          inspMeta.textContent = 'Tap or drag a blue card to move. Tap an enemy card while selected to order an attack.';
+          return;
+        }
+        const t = UNIT_TYPES[u.typeKey];
+        const terr = getTerrainAt(u.x, u.y);
+        inspName.textContent = `${u.icon} ${u.name}`;
+        inspStatus.textContent = `${u.status} • ${terr.name}`;
+        inspMeta.innerHTML =
+          `<strong>${t.role}</strong> — Str: <strong>${Math.ceil(u.str)}/${u.maxStr}</strong> • Morale: <strong>${Math.round(u.morale)}%</strong><br>${t.note}`;
+      }
+
+      function updateHUD() {
+        battleClockEl.textContent = formatTime(battleTime);
+        const allyStr = units.filter(u => u.side === 'ally' && !u.routed).reduce((s, u) => s + Math.ceil(u.str), 0);
+        const enemyStr = units.filter(u => u.side === 'enemy' && !u.routed).reduce((s, u) => s + Math.ceil(u.str), 0);
+        const total = Math.max(1, allyStr + enemyStr);
+
+        allyStrengthTxt.textContent = `You: ${allyStr.toLocaleString()}`;
+        enemyStrengthTxt.textContent = `Enemy: ${enemyStr.toLocaleString()}`;
+        winbarAlly.style.width = `${(allyStr / total) * 100}%`;
+
+        if (!gameOver && (allyStr <= 0 || enemyStr <= 0)) {
+          finishBattle(enemyStr <= 0);
+        }
+      }
+
+      function finishBattle(playerWon) {
+        gameOver = true;
+        const allyUnits = units.filter(u => u.side === 'ally');
+        const enemyUnits = units.filter(u => u.side === 'enemy');
+        const allyLeft = allyUnits.filter(u => !u.routed).reduce((s, u) => s + Math.ceil(u.str), 0);
+        const allyStart = allyUnits.reduce((s, u) => s + u.maxStr, 0);
+        const enemyLeft = enemyUnits.filter(u => !u.routed).reduce((s, u) => s + Math.ceil(u.str), 0);
+        const enemyStart = enemyUnits.reduce((s, u) => s + u.maxStr, 0);
+
+        modalTitle.textContent = playerWon ? 'Victory!' : 'Defeat';
+        modalTitle.style.color = playerWon ? '#d4a84f' : '#ff7b72';
+        modalSubtitle.textContent = playerWon
+          ? 'The enemy host is broken and fleeing the field.'
+          : 'Your army has lost cohesion and routed.';
+
+        document.getElementById('statRemaining').textContent = allyLeft.toLocaleString();
+        document.getElementById('statLosses').textContent = Math.max(0, allyStart - allyLeft).toLocaleString();
+        document.getElementById('statEnemyLosses').textContent = Math.max(0, enemyStart - enemyLeft).toLocaleString();
+        document.getElementById('statDuration').textContent = formatTime(battleTime);
+
+        addLog(playerWon ? 'VICTORY! Enemy army broken.' : 'DEFEAT! Your army has broken.', 'rout');
+        resultModal.classList.add('show');
+        if (battleContext) campaignBattleFinished(playerWon);
+      }
+
+      function runAI() {
+        const allies = units.filter(u => u.side === 'ally' && !u.routed);
+        const enemies = units.filter(u => u.side === 'enemy' && !u.routed);
+        if (!allies.length || !enemies.length) return;
+
+        for (const e of enemies) {
+          if (e.inMelee) continue;
+
+          // Archers hold hills or stay behind frontline, firing at nearest threat
+          if (e.typeKey === 'archer') {
+            const nearest = allies.slice().sort((a, b) => dist(e, a) - dist(e, b))[0];
+            if (nearest && dist(e, nearest) < 2.2) {
+              // Step back toward right edge
+              e.targetX = Math.min(COLS - 0.7, e.x + 2.2);
+              e.targetY = e.y;
+            } else if (e.x > 9.5) {
+              e.targetX = 8.8;
+              e.targetY = nearest ? nearest.y : 4.5;
+            }
+            continue;
+          }
+
+          // Light/Heavy Cavalry try to flank archers or cross fords
+          if (e.typeKey === 'lightCav' || e.typeKey === 'heavyCav') {
+            const target = allies.find(a => a.typeKey === 'archer') ||
+              allies.slice().sort((a, b) => dist(e, a) - dist(e, b))[0];
+            if (target) {
+              e.attackTargetId = target.id;
+              // Prefer ford if on right side of river
+              if (e.x > 7.2 && target.x < 6.2) {
+                const fordRow = Math.abs(e.y - 2.5) < Math.abs(e.y - 6.5) ? 2.5 : 6.5;
+                e.targetX = 6.5;
+                e.targetY = fordRow;
+              } else {
+                e.targetX = target.x;
+                e.targetY = target.y;
+              }
+            }
+            continue;
+          }
+
+          // Infantry / Spears advance toward nearest ally via fords if needed
+          const nearest = allies.slice().sort((a, b) => dist(e, a) - dist(e, b))[0];
+          if (nearest) {
+            e.attackTargetId = nearest.id;
+            if (e.x > 7.2 && nearest.x < 6.0) {
+              const fordRow = Math.abs(e.y - 2.5) < Math.abs(e.y - 6.5) ? 2.5 : 6.5;
+              e.targetX = 6.5;
+              e.targetY = fordRow;
+            } else {
+              e.targetX = nearest.x;
+              e.targetY = nearest.y;
+            }
+          }
+        }
+      }
+
+      function spawnFloating(x, y, text, color) {
+        floatingTexts.push({ x, y, text, color, life: 1.0 });
+      }
+
+      function checkRout(u, attackerName) {
+        if (u.routed) return;
+        const pct = u.str / u.maxStr;
+        if (u.str <= 0 || pct < 0.16 || u.morale <= 8) {
+          u.routed = true;
+          u.str = 0;
+          u.status = 'Routed';
+          spawnFloating(u.x, u.y - 0.3, 'ROUT!', '#fbbf24');
+          const sideLabel = u.side === 'ally' ? 'Your' : 'Enemy';
+          addLog(`${sideLabel} ${u.name} breaks and routs${attackerName ? ` against ${attackerName}` : ''}!`, 'rout');
+          if (selectedUnitId === u.id) {
+            selectedUnitId = null;
+          }
+        }
+      }
+
+      function stepSimulation(dt) {
+        if (paused || gameOver) return;
+        const simDt = dt * speedMult * 0.5;
+        battleTime += simDt;
+
+        aiTimer -= simDt;
+        if (aiTimer <= 0) {
+          runAI();
+          aiTimer = 1.1;
+        }
+
+        const active = units.filter(u => !u.routed);
+
+        // 1. Movement & Engagement check
+        for (const u of active) {
+          const t = UNIT_TYPES[u.typeKey];
+          const terr = getTerrainAt(u.x, u.y);
+
+          // Update attack target position if tracking an enemy
+          if (u.attackTargetId) {
+            const tgt = getUnitById(u.attackTargetId);
+            if (tgt) {
+              u.targetX = tgt.x;
+              u.targetY = tgt.y;
+            } else {
+              u.attackTargetId = null;
+            }
+          }
+
+          // Check melee contact (radius ~0.92 tiles)
+          const foes = active.filter(o => o.side !== u.side && dist(u, o) < 0.95);
+          u.inMelee = foes.length > 0;
+
+          // Light cavalry can disengage if ordered far away
+          const wantsDisengage = u.typeKey === 'lightCav' && u.targetX !== null && !u.attackTargetId &&
+            Math.hypot(u.targetX - u.x, u.targetY - u.y) > 0.6;
+
+          if ((!u.inMelee || wantsDisengage) && u.targetX !== null && u.targetY !== null) {
+            const dx = u.targetX - u.x;
+            const dy = u.targetY - u.y;
+            const d = Math.hypot(dx, dy);
+            if (d > 0.08) {
+              const spd = t.speed * terr.spd * (u.inMelee ? 0.65 : 1.0);
+              const step = Math.min(d, spd * (u.speedBonus || 1) * simDt);
+              u.x += (dx / d) * step;
+              u.y += (dy / d) * step;
+              u.facing = Math.atan2(dy, dx);
+              u.status = wantsDisengage ? 'Disengaging' : 'Advancing';
+            } else {
+              u.targetX = null;
+              u.targetY = null;
+              u.status = 'Holding';
+            }
+          } else if (u.inMelee) {
+            u.status = 'In Melee';
+            // Face primary foe
+            const mainFoe = foes[0];
+            u.facing = Math.atan2(mainFoe.y - u.y, mainFoe.x - u.x);
+          } else {
+            u.status = 'Holding';
+            u.morale = Math.min(100, u.morale + 2.5 * simDt);
+          }
+
+          // Clamp to battlefield
+          u.x = Math.max(0.55, Math.min(COLS - 0.55, u.x));
+          u.y = Math.max(0.55, Math.min(ROWS - 0.55, u.y));
+        }
+
+        // 2. Soft separation so cards don't stack completely on top of each other
+        for (let i = 0; i < active.length; i++) {
+          for (let j = i + 1; j < active.length; j++) {
+            const a = active[i];
+            const b = active[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const d = Math.hypot(dx, dy) || 0.001;
+            const minSep = a.side === b.side ? 0.78 : 0.74;
+            if (d < minSep) {
+              const push = (minSep - d) * 0.35;
+              a.x -= (dx / d) * push;
+              a.y -= (dy / d) * push;
+              b.x += (dx / d) * push;
+              b.y += (dy / d) * push;
+            }
+          }
+        }
+
+        // 3. Melee Combat Exchange
+        for (const u of active) {
+          if (!u.inMelee) continue;
+          const foes = active.filter(o => o.side !== u.side && dist(u, o) < 0.98);
+          if (!foes.length) continue;
+
+          const tgt = foes[0];
+          const ut = UNIT_TYPES[u.typeKey];
+          const tt = UNIT_TYPES[tgt.typeKey];
+          const tgtTerr = getTerrainAt(tgt.x, tgt.y);
+
+          // Matchup & Flanking
+          const matchup = (ut.bonusVs && ut.bonusVs[tgt.typeKey]) || 1.0;
+          const attackAngle = Math.atan2(u.y - tgt.y, u.x - tgt.x);
+          const flankAngle = angleDiff(tgt.facing, attackAngle);
+          const isFlank = flankAngle > Math.PI * 0.45;
+          const flankMult = isFlank ? 1.55 : 1.0;
+          const strengthRatio = Math.max(0.35, u.str / u.maxStr);
+          const moraleMult = 0.65 + (u.morale / 100) * 0.45;
+
+          const dmg = (ut.atk * strengthRatio * matchup * flankMult * moraleMult * (u.atkBonus || 1) / (tt.def * (tgt.defBonus || 1) * tgtTerr.def)) * simDt;
+          tgt.str -= dmg;
+          tgt.morale = Math.max(0, tgt.morale - (isFlank ? 8.5 : 3.2) * simDt);
+
+          // Periodic melee log
+          const pairKey = `${u.id}->${tgt.id}`;
+          const lastLog = meleeLogCooldown.get(pairKey) || -99;
+          if (battleTime - lastLog > 9.5 && dmg > 0) {
+            meleeLogCooldown.set(pairKey, battleTime);
+            if (isFlank) {
+              addLog(`${u.name} flanks ${tgt.name} for heavy casualties!`, u.side);
+            } else if (u.side === 'ally') {
+              addLog(`${u.name} clashes with ${tgt.name}.`, 'ally');
+            }
+          }
+
+          checkRout(tgt, u.name);
+        }
+
+        // 4. Ranged Volley Fire (Archers)
+        for (const u of active) {
+          const ut = UNIT_TYPES[u.typeKey];
+          if (!ut.range || u.inMelee) continue;
+
+          const terr = getTerrainAt(u.x, u.y);
+          const effRange = ut.range + terr.rangeBonus;
+          const foes = active
+            .filter(o => o.side !== u.side && dist(u, o) <= effRange)
+            .sort((a, b) => dist(u, a) - dist(u, b));
+
+          if (!foes.length) continue;
+          const tgt = foes[0];
+          u.status = 'Firing';
+          u.facing = Math.atan2(tgt.y - u.y, tgt.x - u.x);
+
+          u.fireCooldown -= simDt;
+          if (u.fireCooldown <= 0) {
+            u.fireCooldown = 1.65;
+            projectiles.push({
+              x: u.x,
+              y: u.y,
+              startX: u.x,
+              startY: u.y,
+              targetId: tgt.id,
+              tx: tgt.x,
+              ty: tgt.y,
+              progress: 0,
+              side: u.side,
+              shooterName: u.name,
+              dmgBase: ut.rangedAtk * (u.rangedBonus || 1) * Math.max(0.4, u.str / u.maxStr)
+            });
+          }
+        }
+
+        // 5. Update Projectiles
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i];
+          p.progress += simDt * 2.4;
+          const tgt = getUnitById(p.targetId);
+          if (tgt) {
+            p.tx = tgt.x;
+            p.ty = tgt.y;
+          }
+          p.x = p.startX + (p.tx - p.startX) * p.progress;
+          p.y = p.startY + (p.ty - p.startY) * p.progress;
+
+          if (p.progress >= 1) {
+            if (tgt && !tgt.routed) {
+              const terr = getTerrainAt(tgt.x, tgt.y);
+              const tt = UNIT_TYPES[tgt.typeKey];
+              const kills = Math.max(4, Math.round(p.dmgBase / (tt.def * terr.def)));
+              tgt.str -= kills;
+              tgt.morale = Math.max(0, tgt.morale - 3.5);
+              spawnFloating(tgt.x, tgt.y - 0.35, `-${kills}`, '#fca5a5');
+
+              const vKey = `${p.shooterName}->${tgt.id}`;
+              const lastV = volleyLogCooldown.get(vKey) || -99;
+              if (battleTime - lastV > 7.5) {
+                volleyLogCooldown.set(vKey, battleTime);
+                addLog(`${p.shooterName} volleys ${tgt.name} — ${kills} casualties.`, p.side);
+              }
+              checkRout(tgt, p.shooterName);
+            }
+            projectiles.splice(i, 1);
+          }
+        }
+
+        // 6. Floating combat numbers
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          floatingTexts[i].life -= simDt * 1.1;
+          floatingTexts[i].y -= simDt * 0.45;
+          if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+        }
+
+        updateInspector();
+        updateHUD();
+      }
+
+      // Rendering
+      function draw() {
+        const w = canvas.width;
+        const h = canvas.height;
+        const tw = w / COLS;
+        const th = h / ROWS;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. Draw Terrain Grid
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const info = TERRAIN_INFO[grid[r][c]];
+            ctx.fillStyle = info.color;
+            ctx.fillRect(c * tw, r * th, tw + 0.5, th + 0.5);
+
+            ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(c * tw, r * th, tw, th);
+
+            if (info.label) {
+              ctx.fillStyle = 'rgba(255,255,255,0.28)';
+              ctx.font = `${Math.round(th * 0.34)}px sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(info.label, (c + 0.5) * tw, (r + 0.5) * th);
+            }
+          }
+        }
+
+        // 2. Selected Unit Range Ring & Movement Line
+        const sel = getUnitById(selectedUnitId);
+        if (sel) {
+          const t = UNIT_TYPES[sel.typeKey];
+          const terr = getTerrainAt(sel.x, sel.y);
+
+          // Archer fire ring or move radius
+          if (t.range > 0) {
+            ctx.beginPath();
+            ctx.arc(sel.x * tw, sel.y * th, (t.range + terr.rangeBonus) * tw, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(212, 168, 79, 0.45)';
+            ctx.setLineDash([6, 5]);
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          if (sel.targetX !== null && sel.targetY !== null) {
+            ctx.beginPath();
+            ctx.moveTo(sel.x * tw, sel.y * th);
+            ctx.lineTo(sel.targetX * tw, sel.targetY * th);
+            ctx.strokeStyle = '#93c5fd';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([7, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.beginPath();
+            ctx.arc(sel.targetX * tw, sel.targetY * th, 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#93c5fd';
+            ctx.fill();
+          }
+        }
+
+        // 3. Draw Cards (Units)
+        const active = units.filter(u => !u.routed);
+        for (const u of active) {
+          const cx = u.x * tw;
+          const cy = u.y * th;
+          const cardW = tw * 0.88;
+          const cardH = th * 0.84;
+          const x0 = cx - cardW / 2;
+          const y0 = cy - cardH / 2;
+
+          const isSelected = u.id === selectedUnitId;
+          const isAlly = u.side === 'ally';
+
+          // Shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.38)';
+          ctx.beginPath();
+          ctx.roundRect(x0 + 2, y0 + 3, cardW, cardH, 6);
+          ctx.fill();
+
+          // Card Body
+          ctx.fillStyle = isAlly ? '#1a2f4d' : '#4a1d1a';
+          ctx.beginPath();
+          ctx.roundRect(x0, y0, cardW, cardH, 6);
+          ctx.fill();
+
+          // Border
+          ctx.strokeStyle = isSelected ? '#facc15' : (isAlly ? '#60a5fa' : '#f87171');
+          ctx.lineWidth = isSelected ? 3 : 1.8;
+          ctx.stroke();
+
+          // Facing indicator pip
+          const fx = cx + Math.cos(u.facing) * (cardW * 0.48);
+          const fy = cy + Math.sin(u.facing) * (cardH * 0.48);
+          ctx.beginPath();
+          ctx.arc(fx, fy, 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#facc15';
+          ctx.fill();
+
+          // Icon + Status dot
+          ctx.font = `${Math.round(cardH * 0.34)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(u.icon, cx, y0 + cardH * 0.27);
+
+          const dotColor = u.inMelee ? '#ef4444' : (u.status === 'Firing' ? '#fbbf24' : (u.targetX !== null ? '#38bdf8' : '#34d399'));
+          ctx.beginPath();
+          ctx.arc(x0 + cardW - 7, y0 + 7, 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = dotColor;
+          ctx.fill();
+
+          // Name
+          ctx.font = `700 ${Math.max(9, Math.round(cardH * 0.16))}px sans-serif`;
+          ctx.fillStyle = '#f3ece0';
+          const shortName = u.name.split(' ')[0];
+          ctx.fillText(shortName, cx, y0 + cardH * 0.56);
+
+          // Strength text
+          ctx.font = `700 ${Math.max(8, Math.round(cardH * 0.15))}px sans-serif`;
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillText(`${Math.ceil(u.str)}/${u.maxStr}`, cx, y0 + cardH * 0.74);
+
+          // Morale bar
+          const barW = cardW - 10;
+          const barH = 4;
+          const bx = x0 + 5;
+          const by = y0 + cardH - 8;
+          ctx.fillStyle = 'rgba(0,0,0,0.5)';
+          ctx.fillRect(bx, by, barW, barH);
+          ctx.fillStyle = u.morale > 50 ? '#34d399' : (u.morale > 25 ? '#fbbf24' : '#ef4444');
+          ctx.fillRect(bx, by, barW * (u.morale / 100), barH);
+        }
+
+        // 4. Drag Ghost
+        if (dragState && dragState.moved) {
+          const gx = dragState.x * tw;
+          const gy = dragState.y * th;
+          const u = getUnitById(dragState.unitId);
+          if (u) {
+            ctx.beginPath();
+            ctx.moveTo(u.x * tw, u.y * th);
+            ctx.lineTo(gx, gy);
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.8)';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([5, 4]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.globalAlpha = 0.55;
+            ctx.fillStyle = '#2563eb';
+            ctx.beginPath();
+            ctx.roundRect(gx - tw * 0.4, gy - th * 0.38, tw * 0.8, th * 0.76, 6);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+        }
+
+        // 5. Volley Projectiles
+        for (const p of projectiles) {
+          const arcLift = Math.sin(p.progress * Math.PI) * 18;
+          const px = p.x * tw;
+          const py = p.y * th - arcLift;
+          ctx.beginPath();
+          ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = p.side === 'ally' ? '#fde047' : '#fb923c';
+          ctx.fill();
+        }
+
+        // 6. Floating Damage / Rout Texts
+        for (const f of floatingTexts) {
+          ctx.globalAlpha = Math.max(0, f.life);
+          ctx.font = '800 13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, f.x * tw, f.y * th);
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // Pointer / Touch Handling
+      function getCanvasTilePos(evt) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = evt.clientX ?? (evt.touches && evt.touches[0].clientX) ?? 0;
+        const clientY = evt.clientY ?? (evt.touches && evt.touches[0].clientY) ?? 0;
+        return {
+          x: ((clientX - rect.left) / rect.width) * COLS,
+          y: ((clientY - rect.top) / rect.height) * ROWS
+        };
+      }
+
+      function findUnitAt(x, y, sideFilter = null) {
+        return units.find(u => !u.routed && (!sideFilter || u.side === sideFilter) &&
+          Math.abs(u.x - x) < 0.52 && Math.abs(u.y - y) < 0.52);
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (gameOver) return;
+        const pos = getCanvasTilePos(e);
+        const allyHit = findUnitAt(pos.x, pos.y, 'ally');
+
+        if (allyHit) {
+          selectedUnitId = allyHit.id;
+          dragState = { unitId: allyHit.id, x: pos.x, y: pos.y, startX: pos.x, startY: pos.y, moved: false };
+          canvas.setPointerCapture(e.pointerId);
+          updateInspector();
+          return;
+        }
+
+        const sel = getUnitById(selectedUnitId);
+        if (sel) {
+          const enemyHit = findUnitAt(pos.x, pos.y, 'enemy');
+          if (enemyHit) {
+            sel.attackTargetId = enemyHit.id;
+            sel.targetX = enemyHit.x;
+            sel.targetY = enemyHit.y;
+            addLog(`${sel.name} ordered to engage ${enemyHit.name}.`, 'ally');
+          } else {
+            sel.attackTargetId = null;
+            sel.targetX = pos.x;
+            sel.targetY = pos.y;
+          }
+          updateInspector();
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!dragState) return;
+        const pos = getCanvasTilePos(e);
+        dragState.x = Math.max(0.5, Math.min(COLS - 0.5, pos.x));
+        dragState.y = Math.max(0.5, Math.min(ROWS - 0.5, pos.y));
+        if (Math.hypot(dragState.x - dragState.startX, dragState.y - dragState.startY) > 0.25) {
+          dragState.moved = true;
+        }
+      });
+
+      canvas.addEventListener('pointerup', () => {
+        if (!dragState) return;
+        if (dragState.moved) {
+          const u = getUnitById(dragState.unitId);
+          if (u) {
+            const enemyHit = findUnitAt(dragState.x, dragState.y, 'enemy');
+            if (enemyHit) {
+              u.attackTargetId = enemyHit.id;
+              u.targetX = enemyHit.x;
+              u.targetY = enemyHit.y;
+              addLog(`${u.name} charges ${enemyHit.name}!`, 'ally');
+            } else {
+              u.attackTargetId = null;
+              u.targetX = dragState.x;
+              u.targetY = dragState.y;
+            }
+          }
+        }
+        dragState = null;
+        updateInspector();
+      });
+
+      // Controls
+      pauseBtn.addEventListener('click', () => {
+        paused = !paused;
+        pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+        pauseBtn.classList.toggle('active', paused);
+      });
+
+      speedBtn.addEventListener('click', () => {
+        speedMult = speedMult === 1 ? 2 : 1;
+        speedBtn.textContent = `${speedMult}×`;
+        speedBtn.classList.toggle('active', speedMult === 2);
+      });
+
+      restartBtn.addEventListener('click', initBattle);
+      fightAgainBtn.addEventListener('click', initBattle);
+
+      function loop(ts) {
+        if (!lastTimestamp) lastTimestamp = ts;
+        const dt = Math.min(0.05, (ts - lastTimestamp) / 1000);
+        lastTimestamp = ts;
+
+        if (document.getElementById('campaignScreen').style.display !== 'block') {
+          stepSimulation(dt);
+          draw();
+        }
+        requestAnimationFrame(loop);
+      }
+
+      showMenu();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
