@@ -79,6 +79,7 @@
     }
 
     #campaignScreen { display:none; width:min(980px,100%); margin:0 auto; padding:16px; }
+    #campaignScreen, #campaignScreen * { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
     .campaign-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; margin:10px 0; }
     .campaign-actions,.territory-grid,.roster-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
     .territory { text-align:left; min-height:78px; white-space:normal; }
@@ -86,7 +87,31 @@
     .roadmap { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
     .road { color:var(--gold); font-size:.8rem; }
     .campaign-hidden { display:none!important; }
-    @media(max-width:520px) { #campaignScreen{padding:10px}.territory-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+    #campaignScreen button[aria-pressed="true"] { border:2px solid #f4c95d; background:#4a3b1b; box-shadow:0 0 0 2px #f4c95d55; }
+    #campaignScreen button[aria-pressed="true"]::after { content:' ✓'; color:#f4c95d; font-weight:900; }
+    .campaign-hud {display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 10px}
+    .campaign-hud div {background:#292820;border:1px solid var(--border);border-radius:8px;padding:8px 5px;text-align:center;font-size:.86rem}
+    .campaign-hud b {display:block;color:var(--gold);font-size:1.08rem}
+    .map-wrap {padding:5px!important;overflow:hidden}
+    .campaign-map {display:block;width:100%;height:auto;max-height:58vh;}
+    .map-road {stroke:#8b826c;stroke-width:3;opacity:.72}
+    .map-road.legal {stroke:#f4c95d;stroke-width:6;opacity:1}
+    .map-territory {cursor:pointer;stroke:#d9d0b8;stroke-width:2;transition:fill .22s,stroke .15s,filter .15s}
+    .map-territory.player {fill:#2875bd}.map-territory.enemy {fill:#ad3b38}.map-territory.neutral {fill:#696b70}
+    .map-territory.selected {stroke:#ffe27a;stroke-width:5;filter:drop-shadow(0 0 5px #ffe27a)}
+    .map-hit {width:100%;height:100%;padding:2px;border:0;background:transparent;color:#fff;text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:11px;font-weight:800;line-height:1.15;cursor:pointer}
+    .map-hit span {max-width:84px;overflow-wrap:anywhere;text-shadow:0 1px 2px #111}
+    .map-hit small {font-size:10px;color:#ffe8b0;margin-top:3px}
+    .map-hit[aria-pressed="true"] {outline:2px solid #ffe27a;border-radius:20px;background:#ffe27a22}
+    .map-label {fill:#fff;font-size:12px;font-weight:800;text-anchor:middle;paint-order:stroke;stroke:#242321;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+    .map-badge {fill:#f4dfae;font-size:10px;font-weight:700;text-anchor:middle;pointer-events:none}
+    .campaign-status {position:sticky;bottom:62px;background:#28271f;border:1px solid var(--gold);border-radius:9px;padding:10px;margin:8px 0;z-index:2;min-height:42px}
+    .campaign-context {min-height:92px}
+    .campaign-drawer summary {min-height:44px;display:flex;align-items:center;font-weight:800;color:var(--gold);cursor:pointer}
+    .campaign-sticky {position:sticky;bottom:0;z-index:3;background:linear-gradient(transparent,#171612 14%);padding:12px 0 4px}
+    .campaign-sticky button {width:100%;min-height:54px;font-size:1.1rem}
+    #campaignScreen button {min-height:44px}
+    @media(max-width:520px) { #campaignScreen{padding:8px}.territory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.campaign-card{padding:10px;margin:7px 0}.campaign-map{max-height:51vh}.campaign-hud div{font-size:.76rem} }
 
     .winbar-wrap {
       flex: 1 1 180px;
@@ -648,14 +673,21 @@
       function renderCampaign(message='') {
         if(!campaign)return; screen('campaign'); const root=document.getElementById('campaignScreen');
         const owns=campaign.territories.reduce((s,t)=>s+(t.owner==='player'?t.income+(t.building==='Farm'?2:t.building==='Market'?3:0):0),0);
-        const territoryHtml=campaign.territories.map((t,i)=>`<button class="btn territory ${t.owner}" data-territory="${i}"><b>${t.capital?'♛ ':''}${t.name}</b><br>${t.owner==='player'?'You':t.owner==='enemy'?'Kharzun':'Neutral'} · ${t.income}g · Garrison ${t.garrison}</button>`).join('');
-        root.innerHTML=`<header><h1>Free Marches <small>Turn ${campaign.turn}</small></h1><p>Gold ${campaign.gold} · Income +${owns}/turn · Battles won ${campaign.wins}</p></header>${message?`<p class="campaign-card">${message}</p>`:''}<div class="campaign-card"><h2>Territories & roads</h2><div class="territory-grid">${territoryHtml}</div><p class="roadmap">Road links: ${links.map(([a,b])=>`<span class="road">${campaign.territories[a].name} ↔ ${campaign.territories[b].name}</span>`).join(' · ')}</p><p>Select one of your territories, then an adjacent destination to march.</p><div class="campaign-actions"><button class="btn" id="endTurnBtn">End Turn</button><button class="btn" id="menuBtn">Main Menu</button></div></div><div class="campaign-card"><h2>Army roster</h2><div class="roster-grid">${campaign.roster.map((u,i)=>`<button class="btn" data-reinforce="${i}">${u.name} · ${Math.ceil(u.str)}/${UNIT_TYPES[u.type].maxStr} · Veteran ${u.xp} <small>Reinforce ${Math.ceil((UNIT_TYPES[u.type].maxStr-u.str)/30)}g</small></button>`).join('')}</div><div class="campaign-actions"><button class="btn" id="recruitBtn">Recruit unit · 8g</button>${techList.map(([n,d],i)=>`<button class="btn" data-tech="${i}" ${campaign.tech.includes(n)?'disabled':''}>Research ${n} · ${d} · 6g</button>`).join('')}</div></div><div class="campaign-card"><h2>Territory works</h2><p>Select an owned territory above, then build.</p><div class="campaign-actions">${['Farm','Market','Roads','Walls'].map(n=>`<button class="btn" data-build="${n}">${n} · 6g</button>`).join('')}</div><p id="selectionTxt">No territory selected</p></div>`;
-        let selected=null; root.querySelectorAll('[data-territory]').forEach(b=>b.onclick=()=>{const i=+b.dataset.territory;if(selected!==null&&selected!==i&&campaign.territories[selected].owner==='player'&&links.some(([a,c])=>(a===selected&&c===i)||(c===selected&&a===i))){march(selected,i);return} selected=i;root.querySelector('#selectionTxt').textContent=`Selected ${campaign.territories[i].name} (${campaign.territories[i].owner})`; });
-        root.querySelectorAll('[data-reinforce]').forEach(b=>b.onclick=()=>{const u=campaign.roster[+b.dataset.reinforce],cost=Math.max(1,Math.ceil((UNIT_TYPES[u.type].maxStr-u.str)/30));if(campaign.gold>=cost){campaign.gold-=cost;u.str=UNIT_TYPES[u.type].maxStr;persist();renderCampaign('Unit reinforced.')}});
-        root.querySelector('#recruitBtn').onclick=()=>{if(campaign.gold>=8&&campaign.roster.length<18){campaign.gold-=8;const type=unitRoster[(campaign.roster.length)%unitRoster.length];campaign.roster.push({type,str:UNIT_TYPES[type].maxStr,xp:0,name:unitLabels[type]});persist();renderCampaign('Fresh regiment recruited.')}};
+        const points=[[65,65],[175,65],[285,65],[395,65],[175,175],[285,175],[395,175],[395,285],[285,285],[65,285],[175,395],[285,395]];
+        const selected=window.campaignSelected ?? null;
+        const neighbours=selected===null?[]:links.filter(([a,b])=>a===selected||b===selected).map(([a,b])=>a===selected?b:a);
+        const roads=links.map(([a,b])=>{const [x1,y1]=points[a],[x2,y2]=points[b];return `<line class="map-road ${selected===a&&neighbours.includes(b)||selected===b&&neighbours.includes(a)?'legal':''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`}).join('');
+        const mapNodes=campaign.territories.map((t,i)=>{const [x,y]=points[i],owner=t.owner;return `<g><polygon class="map-territory ${owner} ${selected===i?'selected':''}" points="${x-43},${y-25} ${x+31},${y-25} ${x+43},${y} ${x+31},${y+25} ${x-43},${y+25} ${x-31},${y}"/><foreignObject x="${x-43}" y="${y-25}" width="86" height="50"><button class="map-hit" data-territory="${i}" aria-pressed="${selected===i}" aria-label="${t.name}, ${owner}, income ${t.income}, garrison ${t.garrison}"><span>${t.capital?'♛ ':''}${t.name}</span><small>${t.income}g · ⚔${t.garrison}</small></button></foreignObject></g>`}).join('');
+        const info=selected===null?'Tap a territory to inspect it. Select your territory, then tap a highlighted neighbour to march.':(()=>{const t=campaign.territories[selected];return `<b>${t.name}</b> · ${t.owner==='player'?'Your territory':t.owner==='enemy'?'Kharzun':'Neutral'}<br>Income ${t.income}g · Garrison ${t.garrison}${t.building?` · ${t.building}`:''}<br>Roads: ${neighbours.map(i=>campaign.territories[i].name).join(', ')||'none'}${t.owner==='player'?' · Tap a highlighted neighbour to march':''}`})();
+        root.innerHTML=`<header><h1>Free Marches</h1><div class="campaign-hud"><div>Gold<b>${campaign.gold}</b></div><div>Income<b>+${owns}/turn</b></div><div>Turn<b>${campaign.turn}</b></div><div>Battles won<b>${campaign.wins}</b></div></div></header>${message?`<p class="campaign-card">${message}</p>`:''}<div class="campaign-card map-wrap"><svg class="campaign-map" viewBox="0 0 460 430" role="group" aria-label="Campaign territory map">${roads}${mapNodes}</svg></div><div class="campaign-status" id="campaignStatus">${selected===null?'Choose a territory on the map.':`${campaign.territories[selected].name} selected — tap a highlighted neighbour to march.`}</div><div class="campaign-card campaign-context" id="territoryInfo">${info}</div><details class="campaign-card campaign-drawer"><summary>Army, research & territory works</summary><h3>Army roster</h3><div class="roster-grid">${campaign.roster.map((u,i)=>`<button class="btn" data-reinforce="${i}" aria-pressed="false">${u.name} · ${Math.ceil(u.str)}/${UNIT_TYPES[u.type].maxStr} · Veteran ${u.xp}<small>Reinforce ${Math.ceil((UNIT_TYPES[u.type].maxStr-u.str)/30)}g</small></button>`).join('')}</div><div class="campaign-actions"><button class="btn" id="recruitBtn" aria-pressed="false">Recruit unit · 8g</button>${techList.map(([n,d],i)=>`<button class="btn" data-tech="${i}" aria-pressed="${campaign.tech.includes(n)}" ${campaign.tech.includes(n)?'disabled':''}>Research ${n} · ${d} · 6g</button>`).join('')}</div><h3>Territory works</h3><div class="campaign-actions">${['Farm','Market','Roads','Walls'].map(n=>`<button class="btn" data-build="${n}" aria-pressed="${selected!==null&&campaign.territories[selected].building===n}">${n} · 6g</button>`).join('')}</div></details><div class="campaign-sticky"><button class="btn primary" id="endTurnBtn" aria-pressed="false">End Turn</button></div><button class="btn" id="menuBtn">Main Menu</button>`;
+        const updateSelected=i=>{window.campaignSelected=i;renderCampaign();};
+        root.querySelectorAll('[data-territory]').forEach(b=>b.onclick=()=>{const i=+b.dataset.territory;if(selected!==null&&selected!==i&&campaign.territories[selected].owner==='player'&&neighbours.includes(i)){march(selected,i);return}updateSelected(selected===i?null:i)});
+        root.querySelectorAll('[data-reinforce]').forEach(b=>b.onclick=()=>{const u=campaign.roster[+b.dataset.reinforce],cost=Math.max(1,Math.ceil((UNIT_TYPES[u.type].maxStr-u.str)/30));if(b.dataset.picked==='1'){b.dataset.picked='0';b.setAttribute('aria-pressed','false');return}b.dataset.picked='1';b.setAttribute('aria-pressed','true');if(campaign.gold>=cost){campaign.gold-=cost;u.str=UNIT_TYPES[u.type].maxStr;persist();renderCampaign('Unit reinforced.')}});
+        root.querySelector('#recruitBtn').onclick=e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');if(campaign.gold>=8&&campaign.roster.length<18){campaign.gold-=8;const type=unitRoster[(campaign.roster.length)%unitRoster.length];campaign.roster.push({type,str:UNIT_TYPES[type].maxStr,xp:0,name:unitLabels[type]});persist();renderCampaign('Fresh regiment recruited.')}};
         root.querySelectorAll('[data-tech]').forEach(b=>b.onclick=()=>{const n=techList[+b.dataset.tech][0];if(campaign.gold>=6&&!campaign.tech.includes(n)){campaign.gold-=6;campaign.tech.push(n);persist();renderCampaign(`${n} researched.`)}});
-        root.querySelectorAll('[data-build]').forEach(b=>b.onclick=()=>{if(selected===null||campaign.territories[selected].owner!=='player'||campaign.gold<6)return;campaign.gold-=6;campaign.territories[selected].building=b.dataset.build;persist();renderCampaign(`${b.dataset.build} built at ${campaign.territories[selected].name}.`) });
-        root.querySelector('#endTurnBtn').onclick=endTurn; root.querySelector('#menuBtn').onclick=showMenu;
+        root.querySelectorAll('[data-build]').forEach(b=>b.onclick=()=>{if(b.getAttribute('aria-pressed')==='true'){b.setAttribute('aria-pressed','false');return}b.setAttribute('aria-pressed','true');if(selected===null||campaign.territories[selected].owner!=='player'||campaign.gold<6)return;campaign.gold-=6;campaign.territories[selected].building=b.dataset.build;persist();renderCampaign(`${b.dataset.build} built at ${campaign.territories[selected].name}.`)});
+        root.querySelector('#endTurnBtn').onclick=e=>{e.currentTarget.setAttribute('aria-pressed','true');endTurn()}; root.querySelector('#menuBtn').onclick=showMenu;
+        root.oncontextmenu=e=>e.preventDefault();
       }
       function march(from,to) { const dest=campaign.territories[to]; if(dest.owner==='player'){renderCampaign('That territory is already yours.');return} campaign.battles++;battleContext={type:'attack',to}; startCampaignBattle(dest); }
       function startCampaignBattle(dest,defense=false) { battleContext={type:defense?'defense':'attack',to:campaign.territories.indexOf(dest)}; screen('battle'); initBattle(); }
